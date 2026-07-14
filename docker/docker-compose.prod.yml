@@ -1,0 +1,72 @@
+# =============================================================================
+# Production overlay — layer on top of the base stack:
+#
+#   docker compose -f docker-compose.yml -f docker/docker-compose.prod.yml up -d
+#
+# Differences from the base (dev) stack:
+#   - postgres/redis ports are NOT published to the host (internal network
+#     only — the app containers still reach them by service name)
+#   - resource limits on every service
+#   - always restart, even after a Docker daemon restart
+#   - Gunicorn worker count increased for the API
+# =============================================================================
+
+services:
+  postgres:
+    ports: []
+    restart: always
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 2G
+        reservations:
+          cpus: "0.5"
+          memory: 512M
+
+  redis:
+    ports: []
+    restart: always
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 512M
+        reservations:
+          cpus: "0.25"
+          memory: 128M
+
+  api:
+    restart: always
+    environment:
+      GUNICORN_WORKERS: "4"
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 1G
+        reservations:
+          cpus: "0.5"
+          memory: 256M
+
+  bot:
+    restart: always
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 512M
+        reservations:
+          cpus: "0.25"
+          memory: 128M
+
+  scheduler:
+    restart: always
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 512M
+        reservations:
+          cpus: "0.25"
+          memory: 128M

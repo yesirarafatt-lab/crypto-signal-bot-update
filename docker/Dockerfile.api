@@ -1,0 +1,58 @@
+# syntax=docker/dockerfile:1
+# =============================================================================
+# Dashboard API service (FastAPI + Gunicorn/Uvicorn workers).
+# Multi-stage build: install dependencies in a builder layer, copy only the
+# resulting virtualenv + source into a slim runtime image.
+# =============================================================================
+
+FROM python:3.12-slim AS builder
+
+WORKDIR /build
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends build-essential libpq-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN python -m venv /opt/venv
+ENV PATH="/opt/venv/bin:$PATH"
+
+COPY pyproject.toml ./
+COPY src ./src
+RUN pip install --no-cache-dir --upgrade pip \
+    && pip install --no-cache-dir .
+
+# -----------------------------------------------------------------------
+FROM python:3.12-slim AS runtime
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libpq5 curl netcat-openbsd \
+    && rm -rf /var/lib/apt/lists/* \
+    && groupadd --gid 1000 appuser \
+    && useradd --uid 1000 --gid appuser --shell /bin/bash --create-home appuser
+
+WORKDIR /app
+
+COPY --from=builder /opt/venv /opt/venv
+ENV PATH="/opt/venv/bin:$PATH" \
+    PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1
+
+COPY src ./src
+COPY alembic ./alembic
+COPY alembic.ini ./alembic.ini
+COPY pyproject.toml ./pyproject.toml
+COPY docker/entrypoints/api-entrypoint.sh /usr/local/bin/api-entrypoint.sh
+COPY docker/healthchecks/api_healthcheck.sh /usr/local/bin/api_healthcheck.sh
+
+RUN chmod +x /usr/local/bin/api-entrypoint.sh /usr/local/bin/api_healthcheck.sh \
+    && mkdir -p /app/logs \
+    && chown -R appuser:appuser /app
+
+USER appuser
+
+EXPOSE 8000
+
+HEALTHCHECK --interval=10s --timeout=5s --start-period=20s --retries=10 \
+    CMD ["/usr/local/bin/api_healthcheck.sh"]
+
+ENTRYPOINT ["/usr/local/bin/api-entrypoint.sh"]

@@ -1,0 +1,36 @@
+# =============================================================================
+# Template for local secrets/port overrides.
+#
+# Copy this file to docker-compose.override.yml at the project root
+# (docker compose picks it up automatically, no -f flag needed) and edit as
+# needed. docker-compose.override.yml is already in .gitignore — do not
+# commit it, since it typically ends up holding local-only secrets/ports.
+#
+#   cp docker/docker-compose.override.yml.example docker-compose.override.yml
+#
+# Common uses:
+#   - Change a published port because it collides with something else you
+#     have running locally.
+#   - Bind-mount your local source tree into the containers so code edits
+#     are visible without rebuilding the image (restart the container to
+#     pick them up, since the entrypoints run Gunicorn/the app without
+#     --reload by default).
+#   - Point at a different Postgres/Redis instance for a one-off test.
+# =============================================================================
+
+services:
+  postgres:
+    ports:
+      - "5433:5432"  # example: avoid colliding with a local Postgres install
+
+  api:
+    volumes:
+      - ./src:/app/src  # edit code on the host, `docker compose restart api` to apply
+
+  bot:
+    volumes:
+      - ./src:/app/src
+
+  scheduler:
+    volumes:
+      - ./src:/app/src
